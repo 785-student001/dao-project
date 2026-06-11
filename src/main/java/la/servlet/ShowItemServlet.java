@@ -9,7 +9,6 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-
 import la.bean.CategoryBean;
 import la.bean.ItemBean;
 import la.dao.DAOException;
@@ -18,53 +17,83 @@ import la.dao.ItemDAO;
 @WebServlet("/ShowItemServlet")
 public class ShowItemServlet extends HttpServlet {
 
-    protected void doGet(HttpServletRequest request,
-            HttpServletResponse response) throws ServletException, IOException {
-        try {
-            // パラメータの解析
-            String action = request.getParameter("action");
-            if (action == null || action.length() == 0 || action.equals("top")) {
-                // topまたはパラメータなしの場合はトップページを表示 
-                gotoPage(request, response, "/top.jsp");
-            } else if (action.equals("list")) {
-                int categoryCode = Integer.parseInt(request.getParameter("code"));
-                ItemDAO dao = new ItemDAO();
-                List<ItemBean> list = dao.findByCategory(categoryCode);
-                // Listをリクエストスコープに入れてJSPへフォーワードする
-                request.setAttribute("items", list);
-                gotoPage(request, response, "/list.jsp");
-            } else {
-                request.setAttribute("message", "正しく操作してください。");
-                gotoPage(request, response, "/errInternal.jsp");
-            }
-        } catch (DAOException e) {
-            e.printStackTrace();
-            request.setAttribute("message", "内部エラーが発生しました。");
-            gotoPage(request, response, "/errInternal.jsp");
-        }
-    }
+	protected void doGet(HttpServletRequest request,
+			HttpServletResponse response) throws ServletException, IOException {
+		try {
+			// パラメータの解析
+			String action = request.getParameter("action");
+			if (action == null || action.length() == 0 || action.equals("top")) {
+				// topまたはパラメータなしの場合はトップページを表示 
+				gotoPage(request, response, "/top.jsp");
+			} else if (action.equals("list")) {
+				int categoryCode = Integer.parseInt(request.getParameter("code"));
+				int page=Integer.parseInt(request.getParameter("page"));
+				ItemDAO dao = new ItemDAO();
+				int count = dao.countByCategory(categoryCode);
+				List<ItemBean> list = dao.findByCategory(categoryCode,page);
+				// Listをリクエストスコープに入れてJSPへフォーワードする
+				request.setAttribute("action", action);
+				request.setAttribute("categoryCode", categoryCode);
+				request.setAttribute("count", count);
+				int maxPage = count / 10+1;
+				request.setAttribute("maxPage", maxPage);
+				request.setAttribute("item", list);
+				gotoPage(request, response, "/list.jsp");
+				
+			} else if (action.equals("detail")) {
+				int code = Integer.parseInt(request.getParameter("code"));
+				ItemDAO dao = new ItemDAO();
+				ItemBean list = dao.findByPrimaryKey(code);
+				// Listをリクエストスコープに入れてJSPへフォーワードする
+				request.setAttribute("item", list);
+				gotoPage(request, response, "/item.jsp");
+				
+			} else if (action.equals("search")) {
+				String keyword = request.getParameter("keyword");
+				int page = Integer.parseInt(request.getParameter("page"));
+				ItemDAO dao = new ItemDAO();
+				int count = dao.countByName(keyword);
+				List<ItemBean> list = dao.findByName(keyword,page);				
+				request.setAttribute("action", action);
+				request.setAttribute("keyword", keyword);
+				request.setAttribute("count", count);
+				int maxPage = count / 10+1;
+				request.setAttribute("maxPage", maxPage);
+				request.setAttribute("item", list);
+				gotoPage(request, response, "/list.jsp");
 
-    private void gotoPage(HttpServletRequest request,
-            HttpServletResponse response, String page) throws ServletException,
-            IOException {
-        RequestDispatcher rd = request.getRequestDispatcher(page);
-        rd.forward(request, response);
-    }
+			} else {
+				request.setAttribute("message", "正しく操作してください。");
+				gotoPage(request, response, "/errInternal.jsp");
+			}
+		} catch (DAOException e) {
+			e.printStackTrace();
+			request.setAttribute("message", "内部エラーが発生しました。");
+			gotoPage(request, response, "/errInternal.jsp");
+		}
+	}
 
-    public void init() throws ServletException {
-        try {
-            // カテゴリ一覧は最初にアプリケーションスコープへ入れる
-            ItemDAO dao = new ItemDAO();
-            List<CategoryBean> list = dao.findAllCategory();
-            getServletContext().setAttribute("categories", list);
-        } catch (DAOException e) {
-            e.printStackTrace();
-            throw new ServletException();
-        }
-    }
+	private void gotoPage(HttpServletRequest request,
+			HttpServletResponse response, String page) throws ServletException,
+			IOException {
+		RequestDispatcher rd = request.getRequestDispatcher(page);
+		rd.forward(request, response);
+	}
 
-    protected void doPost(HttpServletRequest request,
-            HttpServletResponse response) throws ServletException, IOException {
-        doGet(request, response);
-    }
+	public void init() throws ServletException {
+		try {
+			// カテゴリ一覧は最初にアプリケーションスコープへ入れる
+			ItemDAO dao = new ItemDAO();
+			List<CategoryBean> list = dao.findAllCategory();
+			getServletContext().setAttribute("categories", list);
+		} catch (DAOException e) {
+			e.printStackTrace();
+			throw new ServletException();
+		}
+	}
+
+	protected void doPost(HttpServletRequest request,
+			HttpServletResponse response) throws ServletException, IOException {
+		doGet(request, response);
+	}
 }
